@@ -1,0 +1,1169 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>YouTube AI Agent — Leren &amp; Taken Uitvoeren</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <style>
+    body {
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+      background-color: #f8fafc;
+      color: #0f172a;
+    }
+    .tab-btn[aria-selected="true"] {
+      background-color: #0f172a;
+      color: #ffffff;
+    }
+    .tab-btn[aria-selected="false"] {
+      color: #475569;
+    }
+    .tab-btn[aria-selected="false"]:hover {
+      background-color: #e2e8f0;
+      color: #0f172a;
+    }
+    .line-clamp-2 {
+      display: -webkit-box;
+      -webkit-line-clamp: 2;
+      -webkit-box-orient: vertical;
+      overflow: hidden;
+    }
+    @keyframes pulse-dot {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.4; }
+    }
+    .dot-pulse { animation: pulse-dot 1.4s ease-in-out infinite; }
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(4px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    .fade-in { animation: fadeIn 0.2s ease-out; }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+  <!-- Toast Notification -->
+  <div id="toast" class="fixed bottom-4 right-4 z-50 hidden max-w-sm rounded-xl bg-slate-900 px-4 py-3 text-sm font-medium text-white shadow-lg transition-all"></div>
+
+  <!-- Header -->
+  <header class="sticky top-0 z-30 border-b border-slate-200 bg-white/95 backdrop-blur">
+    <div class="mx-auto flex max-w-5xl flex-wrap items-center justify-between gap-3 px-4 py-3">
+      <div class="flex items-center gap-2.5">
+        <div class="flex h-9 w-9 items-center justify-center rounded-xl bg-rose-600 text-white shadow-sm">
+          <i data-lucide="bot" class="h-5 w-5"></i>
+        </div>
+        <div>
+          <h1 class="text-sm font-bold leading-tight text-slate-900">YouTube AI Agent</h1>
+          <div class="flex items-center gap-1.5 text-xs text-slate-500">
+            <span id="mode-dot" class="h-2 w-2 rounded-full bg-emerald-500"></span>
+            <span id="mode-label">Directe modus (direct klaar)</span>
+          </div>
+        </div>
+      </div>
+
+      <nav class="flex items-center gap-1 rounded-xl bg-slate-100 p-1" role="tablist" aria-label="Hoofdmenu">
+        <button type="button" role="tab" aria-selected="true" data-tab="tasks" class="tab-btn flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition">
+          <i data-lucide="play-circle" class="h-3.5 w-3.5"></i>
+          <span>Taken</span>
+        </button>
+        <button type="button" role="tab" aria-selected="false" data-tab="learn" class="tab-btn flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition">
+          <i data-lucide="youtube" class="h-3.5 w-3.5"></i>
+          <span>Leren</span>
+        </button>
+        <button type="button" role="tab" aria-selected="false" data-tab="memory" class="tab-btn flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition">
+          <i data-lucide="brain" class="h-3.5 w-3.5"></i>
+          <span>Geheugen</span>
+          <span id="memory-badge" class="ml-0.5 rounded-full bg-slate-200 px-1.5 py-0.5 text-[10px] font-bold text-slate-700">1</span>
+        </button>
+        <button type="button" role="tab" aria-selected="false" data-tab="settings" class="tab-btn flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition" aria-label="Instellingen">
+          <i data-lucide="settings" class="h-3.5 w-3.5"></i>
+          <span class="hidden sm:inline">Instellingen</span>
+        </button>
+      </nav>
+    </div>
+  </header>
+
+  <!-- Main Content -->
+  <main class="mx-auto w-full max-w-5xl flex-1 px-4 py-6">
+
+    <!-- TAB: TAKEN -->
+    <section id="panel-tasks" class="fade-in space-y-5">
+      <div class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+        <div class="flex flex-wrap items-start justify-between gap-2">
+          <div>
+            <h2 class="text-lg font-bold text-slate-900">Geef de agent een taak</h2>
+            <p class="mt-0.5 text-sm text-slate-500">De agent doorzoekt zelf zijn geleerde YouTube-kennis, maakt een plan en voert de opdracht uit.</p>
+          </div>
+          <span class="inline-flex items-center gap-1.5 rounded-full bg-slate-100 px-3 py-1 text-xs font-medium text-slate-700">
+            <i data-lucide="sparkles" class="h-3.5 w-3.5 text-rose-600"></i>
+            <span id="skills-count-text">1 geleerde video beschikbaar</span>
+          </span>
+        </div>
+
+        <form id="task-form" class="mt-4 space-y-3">
+          <div>
+            <label for="task-input" class="sr-only">Jouw opdracht</label>
+            <textarea
+              id="task-input"
+              rows="3"
+              placeholder="Bijv.: Maak een concreet stappenplan om mijn YouTube-video te plannen, filmen en optimaliseren..."
+              class="w-full rounded-xl border border-slate-300 bg-slate-50 px-3.5 py-2.5 text-sm text-slate-900 placeholder-slate-400 focus:border-slate-900 focus:bg-white focus:outline-none focus:ring-2 focus:ring-slate-900/10"
+            ></textarea>
+          </div>
+
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div class="flex flex-wrap gap-1.5">
+              <button type="button" data-quick-task="Maak een compleet stappenplan om een nieuwe video te maken en te publiceren." class="quick-task-btn rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-xs font-medium text-slate-600 hover:border-slate-400 hover:text-slate-900">
+                + Stappenplan video
+              </button>
+              <button type="button" data-quick-task="Geef een checklist met de belangrijkste tips en valkuilen die ik moet vermijden." class="quick-task-btn rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-xs font-medium text-slate-600 hover:border-slate-400 hover:text-slate-900">
+                + Checklist &amp; valkuilen
+              </button>
+              <button type="button" data-quick-task="Vat al je geleerde kennis samen en stel een dagschema van 30 minuten voor." class="quick-task-btn rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-xs font-medium text-slate-600 hover:border-slate-400 hover:text-slate-900">
+                + Dagschema 30 min
+              </button>
+            </div>
+            <button
+              type="submit"
+              id="run-task-btn"
+              class="inline-flex items-center gap-2 rounded-xl bg-slate-900 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-slate-800 active:scale-[0.98]"
+            >
+              <i data-lucide="play" class="h-4 w-4"></i>
+              <span>Taak uitvoeren</span>
+            </button>
+          </div>
+        </form>
+      </div>
+
+      <!-- Agent Execution Log -->
+      <div id="agent-steps-card" class="hidden rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
+        <div class="flex items-center gap-2 text-xs font-semibold uppercase tracking-wide text-slate-500">
+          <span id="agent-spinner" class="h-2 w-2 rounded-full bg-rose-600 dot-pulse"></span>
+          <span id="agent-status-title">Agent werkt...</span>
+        </div>
+        <ol id="agent-steps-list" class="mt-3 space-y-2 text-xs text-slate-700"></ol>
+      </div>
+
+      <!-- Active Task Output -->
+      <div id="task-result-card" class="hidden rounded-2xl border border-slate-200 bg-white p-5 shadow-sm fade-in">
+        <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-3">
+          <div>
+            <h3 class="text-base font-bold text-slate-900" id="result-title">Resultaat</h3>
+            <p class="text-xs text-slate-500" id="result-meta"></p>
+          </div>
+          <div class="flex items-center gap-1.5">
+            <button type="button" id="copy-result-btn" class="inline-flex items-center gap-1 rounded-lg border border-slate-200 px-2.5 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50">
+              <i data-lucide="copy" class="h-3.5 w-3.5"></i>
+              <span>Kopiëren</span>
+            </button>
+            <button type="button" id="download-result-btn" class="inline-flex items-center gap-1 rounded-lg border border-slate-200 px-2.5 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50">
+              <i data-lucide="download" class="h-3.5 w-3.5"></i>
+              <span>.md</span>
+            </button>
+          </div>
+        </div>
+
+        <div id="result-sources" class="mt-3 flex flex-wrap gap-1.5"></div>
+        <div id="result-summary" class="mt-4 rounded-xl bg-slate-50 p-3.5 text-sm leading-relaxed text-slate-800 whitespace-pre-line"></div>
+
+        <div id="result-checklist-wrapper" class="mt-4">
+          <div class="mb-2 flex items-center justify-between">
+            <h4 class="text-xs font-bold uppercase tracking-wide text-slate-500">Actiechecklist</h4>
+            <span id="checklist-progress" class="text-xs font-semibold text-slate-600">0/0 klaar</span>
+          </div>
+          <ul id="result-checklist" class="space-y-2"></ul>
+        </div>
+      </div>
+
+      <!-- Recent History -->
+      <div id="history-section" class="hidden rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+        <div class="mb-3 flex items-center justify-between">
+          <h3 class="text-sm font-bold text-slate-900">Eerder uitgevoerde taken</h3>
+          <button type="button" id="clear-history-btn" class="text-xs font-medium text-slate-500 hover:text-rose-600">Wis geschiedenis</button>
+        </div>
+        <div id="history-list" class="space-y-2"></div>
+      </div>
+    </section>
+
+    <!-- TAB: LEREN -->
+    <section id="panel-learn" class="hidden fade-in space-y-5">
+      <div class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+        <div class="flex flex-wrap items-start justify-between gap-2">
+          <div>
+            <h2 class="text-lg font-bold text-slate-900">Leer van een YouTube-video</h2>
+            <p class="mt-0.5 text-sm text-slate-500">Plak de YouTube-link en de ondertiteling (transcript) of notities. De agent zet dit om in vaste kennis en stappen.</p>
+          </div>
+          <button type="button" id="load-demo-video-btn" class="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-100">
+            <i data-lucide="wand-2" class="h-3.5 w-3.5"></i>
+            <span>Demo-video laden</span>
+          </button>
+        </div>
+
+        <form id="learn-form" class="mt-4 space-y-4">
+          <div class="grid gap-4 sm:grid-cols-2">
+            <div>
+              <label for="yt-url" class="mb-1 block text-xs font-semibold text-slate-700">YouTube URL</label>
+              <input
+                type="url"
+                id="yt-url"
+                placeholder="https://www.youtube.com/watch?v=..."
+                class="w-full rounded-xl border border-slate-300 bg-slate-50 px-3.5 py-2 text-sm text-slate-900 focus:border-slate-900 focus:bg-white focus:outline-none focus:ring-2 focus:ring-slate-900/10"
+              />
+              <p class="mt-1 text-[11px] text-slate-500">Tip: klik onder een YouTube-video op <em>... Meer &gt; Transcript tonen</em> en kopieer de tekst.</p>
+            </div>
+            <div>
+              <label for="yt-title" class="mb-1 block text-xs font-semibold text-slate-700">Titel (optioneel)</label>
+              <input
+                type="text"
+                id="yt-title"
+                placeholder="Bijv.: Python automatisering voor beginners"
+                class="w-full rounded-xl border border-slate-300 bg-slate-50 px-3.5 py-2 text-sm text-slate-900 focus:border-slate-900 focus:bg-white focus:outline-none focus:ring-2 focus:ring-slate-900/10"
+              />
+            </div>
+          </div>
+
+          <div id="yt-preview" class="hidden flex items-center gap-3 rounded-xl border border-slate-200 bg-slate-50 p-2.5">
+            <img id="yt-thumb" src="" alt="Video thumbnail" class="h-14 w-24 rounded-lg object-cover bg-slate-200 shrink-0" />
+            <div class="min-w-0 flex-1">
+              <div class="text-xs font-semibold text-slate-900 truncate" id="yt-preview-id">Video herkend</div>
+              <a id="yt-preview-link" href="#" target="_blank" rel="noopener noreferrer" class="text-xs font-medium text-rose-600 hover:underline">Open video op YouTube</a>
+            </div>
+          </div>
+
+          <div>
+            <label for="yt-tags" class="mb-1 block text-xs font-semibold text-slate-700">Trefwoorden / tags (optioneel, gescheiden door komma's)</label>
+            <input
+              type="text"
+              id="yt-tags"
+              placeholder="bijv.: coding, python, planning, marketing"
+              class="w-full rounded-xl border border-slate-300 bg-slate-50 px-3.5 py-2 text-sm text-slate-900 focus:border-slate-900 focus:bg-white focus:outline-none focus:ring-2 focus:ring-slate-900/10"
+            />
+          </div>
+
+          <div>
+            <div class="mb-1 flex items-center justify-between">
+              <label for="yt-transcript" class="text-xs font-semibold text-slate-700">Transcript of aantekeningen *</label>
+              <span id="char-count" class="text-[11px] text-slate-400">0 tekens</span>
+            </div>
+            <textarea
+              id="yt-transcript"
+              rows="7"
+              required
+              placeholder="Plak hier het transcript of de uitleg uit de YouTube-video. Gebruik gerust zinnen met 'stap 1', 'tip:', 'let op:', of losse alinea's..."
+              class="w-full rounded-xl border border-slate-300 bg-slate-50 px-3.5 py-2.5 text-sm text-slate-900 placeholder-slate-400 focus:border-slate-900 focus:bg-white focus:outline-none focus:ring-2 focus:ring-slate-900/10"
+            ></textarea>
+          </div>
+
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <label class="inline-flex items-center gap-2 text-xs text-slate-600 cursor-pointer">
+              <input type="checkbox" id="auto-run-check" class="h-4 w-4 rounded border-slate-300 text-slate-900 focus:ring-slate-900" />
+              <span>Na het leren direct naar <strong>Taken</strong> gaan</span>
+            </label>
+            <button
+              type="submit"
+              id="learn-submit-btn"
+              class="inline-flex items-center gap-2 rounded-xl bg-rose-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-rose-700 active:scale-[0.98]"
+            >
+              <i data-lucide="graduation-cap" class="h-4 w-4"></i>
+              <span>Video leren &amp; opslaan</span>
+            </button>
+          </div>
+        </form>
+      </div>
+    </section>
+
+    <!-- TAB: GEHEUGEN -->
+    <section id="panel-memory" class="hidden fade-in space-y-4">
+      <div class="flex flex-wrap items-center justify-between gap-3">
+        <div class="relative flex-1 min-w-[200px]">
+          <i data-lucide="search" class="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400"></i>
+          <input
+            type="text"
+            id="memory-search"
+            placeholder="Zoek in geleerde video's, stappen of tags..."
+            class="w-full rounded-xl border border-slate-200 bg-white py-2 pl-9 pr-3 text-sm text-slate-900 shadow-sm focus:border-slate-900 focus:outline-none"
+          />
+        </div>
+        <div class="flex items-center gap-2">
+          <button type="button" id="export-memory-btn" class="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-700 shadow-sm hover:bg-slate-50">
+            <i data-lucide="download" class="h-3.5 w-3.5"></i>
+            <span>Exporteer JSON</span>
+          </button>
+          <label class="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-700 shadow-sm hover:bg-slate-50">
+            <i data-lucide="upload" class="h-3.5 w-3.5"></i>
+            <span>Importeer</span>
+            <input type="file" id="import-memory-input" accept="application/json" class="hidden" />
+          </label>
+        </div>
+      </div>
+
+      <div id="skills-grid" class="grid gap-4 sm:grid-cols-2"></div>
+      <div id="memory-empty" class="hidden rounded-2xl border border-dashed border-slate-300 bg-white p-8 text-center">
+        <i data-lucide="brain" class="mx-auto h-8 w-8 text-slate-300"></i>
+        <p class="mt-2 text-sm font-semibold text-slate-700">Geen overeenkomende kennis gevonden</p>
+        <p class="mt-1 text-xs text-slate-500">Ga naar het tabblad <strong>Leren</strong> om een YouTube-video toe te voegen.</p>
+      </div>
+    </section>
+
+    <!-- TAB: INSTELLINGEN -->
+    <section id="panel-settings" class="hidden fade-in space-y-5">
+      <div class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+        <h2 class="text-lg font-bold text-slate-900">AI-modus &amp; Instellingen</h2>
+        <p class="mt-1 text-sm text-slate-500">
+          Zonder API-sleutel werkt de agent direct in <strong>Directe modus</strong> met een slimme lokale verwerker. Voeg je optioneel een eigen Gemini API-sleutel toe, dan gebruikt de agent Gemini direct vanuit je browser.
+        </p>
+
+        <form id="settings-form" class="mt-4 space-y-4">
+          <div>
+            <label for="api-key-input" class="mb-1 block text-xs font-semibold text-slate-700">Gemini API-sleutel (optioneel)</label>
+            <input
+              type="password"
+              id="api-key-input"
+              placeholder="AIza..."
+              class="w-full rounded-xl border border-slate-300 bg-slate-50 px-3.5 py-2 text-sm text-slate-900 focus:border-slate-900 focus:bg-white focus:outline-none"
+            />
+            <p class="mt-1 text-[11px] text-slate-500">Wordt alleen lokaal in jouw browser opgeslagen.</p>
+          </div>
+
+          <div>
+            <label for="model-select" class="mb-1 block text-xs font-semibold text-slate-700">Gemini-model</label>
+            <select id="model-select" class="w-full rounded-xl border border-slate-300 bg-slate-50 px-3.5 py-2 text-sm text-slate-900 focus:border-slate-900 focus:bg-white focus:outline-none">
+              <option value="gemini-2.5-flash">gemini-2.5-flash (snel &amp; aanbevolen)</option>
+              <option value="gemini-2.5-pro">gemini-2.5-pro (dieper redeneren)</option>
+            </select>
+          </div>
+
+          <div class="flex flex-wrap items-center gap-2">
+            <button type="submit" class="inline-flex items-center gap-1.5 rounded-xl bg-slate-900 px-4 py-2 text-sm font-semibold text-white hover:bg-slate-800">
+              <i data-lucide="save" class="h-4 w-4"></i>
+              <span>Opslaan</span>
+            </button>
+            <button type="button" id="clear-key-btn" class="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50">
+              Sleutel wissen
+            </button>
+          </div>
+        </form>
+      </div>
+
+      <div class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+        <h3 class="text-sm font-bold text-slate-900">Gegevens beheren</h3>
+        <p class="mt-1 text-xs text-slate-500">Je kunt het opgeslagen geheugen ook exporteren naar <code>agent_memory.json</code> en hergebruiken met het Python-script.</p>
+        <button type="button" id="reset-demo-btn" class="mt-3 inline-flex items-center gap-1.5 rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-2 text-xs font-semibold text-rose-700 hover:bg-rose-100">
+          <i data-lucide="rotate-ccw" class="h-3.5 w-3.5"></i>
+          <span>Herstel naar voorbeelddata</span>
+        </button>
+      </div>
+    </section>
+  </main>
+
+  <!-- Skill Detail Modal -->
+  <div id="skill-modal" class="fixed inset-0 z-40 hidden items-center justify-center bg-slate-900/50 p-4 backdrop-blur-sm">
+    <div class="max-h-[85vh] w-full max-w-2xl overflow-y-auto rounded-2xl bg-white p-5 shadow-xl fade-in">
+      <div class="flex items-start justify-between gap-3 border-b border-slate-100 pb-3">
+        <div>
+          <h3 id="modal-title" class="text-lg font-bold text-slate-900"></h3>
+          <a id="modal-url" href="#" target="_blank" rel="noopener noreferrer" class="mt-0.5 inline-flex items-center gap-1 text-xs font-medium text-rose-600 hover:underline">
+            <i data-lucide="external-link" class="h-3 w-3"></i>
+            <span>Bekijk bron op YouTube</span>
+          </a>
+        </div>
+        <button type="button" id="close-modal-btn" class="rounded-lg p-1.5 text-slate-500 hover:bg-slate-100 hover:text-slate-900" aria-label="Sluiten">
+          <i data-lucide="x" class="h-5 w-5"></i>
+        </button>
+      </div>
+      <div id="modal-body" class="mt-4 space-y-4 text-sm text-slate-700"></div>
+      <div class="mt-5 flex justify-end gap-2 border-t border-slate-100 pt-3">
+        <button type="button" id="modal-use-task-btn" class="inline-flex items-center gap-1.5 rounded-xl bg-slate-900 px-3.5 py-2 text-xs font-semibold text-white hover:bg-slate-800">
+          <i data-lucide="play" class="h-3.5 w-3.5"></i>
+          <span>Gebruik in een taak</span>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      const STORAGE_KEY = 'yt_ai_agent_state_v1';
+
+      const DEMO_SKILL = {
+        video_id: 'demo-workflow-1',
+        source_url: 'https://www.youtube.com/results?search_query=productief+video+maken+stappenplan',
+        title: 'Voorbeeld: Compacte video & taak-workflow',
+        summary: 'Voorbeeldvaardigheid waarmee je direct kunt testen hoe de agent kennis toepast op jouw taken. Verwijder of vervang deze gerust met je eigen YouTube-video via Leren.',
+        key_concepts: [
+          'Begin met één duidelijk doel en doelgroep per taak of video.',
+          'Werk in korte blokken van 30 minuten: voorbereiden, uitvoeren, controleren.',
+          'Leg elke herhaalbare stap vast zodat je sneller werkt bij de volgende ronde.'
+        ],
+        step_by_step_playbook: [
+          'Schrijf in één zin op wat het eindresultaat van de taak moet zijn.',
+          'Splits het werk op in maximaal 5 kleine, direct uitvoerbare stappen.',
+          'Maak eerst een snelle eerste versie voordat je details perfectioneert.',
+          'Controleer het resultaat met een korte checklist (duidelijk, compleet, foutvrij).',
+          'Noteer één verbeterpunt voor de volgende keer in je geheugen.'
+        ],
+        best_practices: [
+          'Houd de opening krachtig en kom direct ter zake binnen de eerste 10 seconden.',
+          'Gebruik duidelijke koppen of tijdsstempels zodat kijkers of lezers snel scannen.',
+          'Bewaar sjablonen voor terugkerende opdrachten.'
+        ],
+        pitfalls_to_avoid: [
+          'Beginnen zonder helder einddoel waardoor je tijd verliest aan details.',
+          'Te veel onderwerpen tegelijk in één opdracht of video stoppen.',
+          'Vergeten te testen of het eindresultaat echt bruikbaar is.'
+        ],
+        tags: ['voorbeeld', 'workflow', 'video', 'planning', 'stappenplan'],
+        learned_at: new Date().toISOString().slice(0, 19)
+      };
+
+      const DEMO_TRANSCRIPT = `In deze tutorial leer je hoe je in 5 stappen een sterke Python automatisering bouwt zonder vast te lopen.
+Stap 1: Kies één klein, vervelend taakje dat je elke week herhaalt en schrijf de invoer en uitvoer op papier.
+Stap 2: Test eerst het kleinste werkende stukje code in je terminal voordat je extra functies toevoegt.
+Stap 3: Voeg foutafhandeling en duidelijke logberichten toe zodat je direct ziet waar iets misgaat.
+Stap 4: Sla instellingen en API-sleutels op in omgevingsvariabelen en nooit direct in je script.
+Stap 5: Plan het script automatisch in zodat het zelfstandig blijft draaien.
+Tip: Begin altijd met een eenvoudige MVP en breid pas uit als die een week lang foutloos werkt.
+Tip: Gebruik duidelijke functienamen en korte commentaarregels.
+Let op: Bouw niet in één keer een enorm systeem, anders verlies je overzicht.
+Let op: Vergeet niet regelmatig een back-up te maken van je opgeslagen data.`;
+
+      let state = {
+        skills: [DEMO_SKILL],
+        notes: [],
+        task_history: [],
+        apiKey: '',
+        model: 'gemini-2.5-flash'
+      };
+
+      let lastResultMarkdown = '';
+      let activeChecklist = [];
+
+      function safeLoad() {
+        try {
+          const raw = localStorage.getItem(STORAGE_KEY);
+          if (raw) {
+            const parsed = JSON.parse(raw);
+            state = {
+              skills: Array.isArray(parsed.skills) ? parsed.skills : [DEMO_SKILL],
+              notes: Array.isArray(parsed.notes) ? parsed.notes : [],
+              task_history: Array.isArray(parsed.task_history) ? parsed.task_history : [],
+              apiKey: typeof parsed.apiKey === 'string' ? parsed.apiKey : '',
+              model: typeof parsed.model === 'string' ? parsed.model : 'gemini-2.5-flash'
+            };
+          }
+        } catch (err) {
+          console.warn('Kon opslag niet lezen:', err);
+        }
+      }
+
+      function safeSave() {
+        try {
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+        } catch (err) {
+          console.warn('Kon opslag niet bewaren:', err);
+        }
+      }
+
+      function showToast(message, isError = false) {
+        const el = document.getElementById('toast');
+        el.textContent = message;
+        el.className = `fixed bottom-4 right-4 z-50 max-w-sm rounded-xl px-4 py-3 text-sm font-medium text-white shadow-lg transition-all ${isError ? 'bg-rose-600' : 'bg-slate-900'}`;
+        el.classList.remove('hidden');
+        clearTimeout(showToast._timer);
+        showToast._timer = setTimeout(() => el.classList.add('hidden'), 3200);
+      }
+
+      function escapeHtml(str) {
+        return String(str || '').replace(/[&<>"']/g, (ch) => ({
+          '&': '&amp;',
+          '<': '&lt;',
+          '>': '&gt;',
+          '"': '&quot;',
+          "'": '&#39;'
+        }[ch]));
+      }
+
+      function extractVideoId(url) {
+        const text = (url || '').trim();
+        const patterns = [
+          /(?:v=|\/)([0-9A-Za-z_-]{11})(?:[&?#]|$)/,
+          /youtu\.be\/([0-9A-Za-z_-]{11})/,
+          /shorts\/([0-9A-Za-z_-]{11})/
+        ];
+        for (const p of patterns) {
+          const m = text.match(p);
+          if (m) return m[1];
+        }
+        return null;
+      }
+
+      function updateModeUI() {
+        const hasKey = Boolean(state.apiKey && state.apiKey.trim());
+        const dot = document.getElementById('mode-dot');
+        const label = document.getElementById('mode-label');
+        if (hasKey) {
+          dot.className = 'h-2 w-2 rounded-full bg-indigo-500';
+          label.textContent = `Gemini AI actief (${state.model})`;
+        } else {
+          dot.className = 'h-2 w-2 rounded-full bg-emerald-500';
+          label.textContent = 'Directe modus (direct klaar)';
+        }
+        document.getElementById('memory-badge').textContent = String(state.skills.length);
+        const countText = state.skills.length === 1
+          ? '1 geleerde video beschikbaar'
+          : `${state.skills.length} geleerde video's beschikbaar`;
+        document.getElementById('skills-count-text').textContent = countText;
+      }
+
+      function switchTab(tabName) {
+        document.querySelectorAll('.tab-btn').forEach((btn) => {
+          btn.setAttribute('aria-selected', btn.dataset.tab === tabName ? 'true' : 'false');
+        });
+        ['tasks', 'learn', 'memory', 'settings'].forEach((id) => {
+          const panel = document.getElementById(`panel-${id}`);
+          panel.classList.toggle('hidden', id !== tabName);
+        });
+        if (tabName === 'memory') renderSkills();
+        if (tabName === 'settings') {
+          document.getElementById('api-key-input').value = state.apiKey || '';
+          document.getElementById('model-select').value = state.model || 'gemini-2.5-flash';
+        }
+      }
+
+      // ---------- Lokaal leren (geen API-sleutel nodig) ----------
+      function localExtractSkill({ url, title, tagsInput, transcript }) {
+        const videoId = extractVideoId(url) || `local-${Date.now()}`;
+        const sentences = transcript
+          .replace(/\r/g, '\n')
+          .split(/\n+|(?<=[.!?])\s+/)
+          .map((s) => s.trim())
+          .filter((s) => s.length > 15);
+
+        const steps = [];
+        const tips = [];
+        const pitfalls = [];
+        const concepts = [];
+
+        for (const s of sentences) {
+          const low = s.toLowerCase();
+          if (/^(stap\s*\d+|step\s*\d+|\d+[\.\)])/i.test(s)) {
+            steps.push(s);
+          } else if (/(tip:|best practice|aanrader|zorg dat|gebruik altijd|altijd)/i.test(low)) {
+            tips.push(s);
+          } else if (/(let op|valkuil|vermijd|nooit|niet doen|pas op|waarschuwing)/i.test(low)) {
+            pitfalls.push(s);
+          } else {
+            concepts.push(s);
+          }
+        }
+
+        if (steps.length === 0) {
+          steps.push(...sentences.slice(0, Math.min(5, sentences.length)));
+        }
+        if (tips.length === 0 && concepts.length > 1) {
+          tips.push(...concepts.slice(0, 2));
+        }
+
+        const autoTitle = title.trim() || (sentences[0] ? sentences[0].slice(0, 62) : 'Geleerde YouTube-video');
+        const summary = sentences.slice(0, 2).join(' ') || 'Samengevatte kennis uit de opgegeven video.';
+
+        const stopWords = new Set(['deze', 'voor', 'naar', 'maar', 'waar', 'wordt', 'heeft', 'niet', 'met', 'een', 'dat', 'van', 'het', 'die', 'zijn', 'ook', 'als', 'bij', 'nog', 'kan', 'uit', 'tot', 'dan', 'hoe', 'je', 'jij', 'wat', 'wel', 'dus']);
+        const userTags = tagsInput.split(',').map((t) => t.trim().toLowerCase()).filter(Boolean);
+        const wordFreq = {};
+        transcript.toLowerCase().replace(/[^a-zà-ÿ0-9\s]/gi, ' ').split(/\s+/).forEach((w) => {
+          if (w.length >= 4 && !stopWords.has(w)) wordFreq[w] = (wordFreq[w] || 0) + 1;
+        });
+        const extractedTags = Object.entries(wordFreq)
+          .sort((a, b) => b[1] - a[1])
+          .slice(0, 5)
+          .map(([w]) => w);
+
+        const finalTags = Array.from(new Set([...userTags, ...extractedTags])).slice(0, 7);
+
+        return {
+          video_id: videoId,
+          source_url: url.trim() || (extractVideoId(url) ? `https://www.youtube.com/watch?v=${videoId}` : ''),
+          title: autoTitle,
+          summary,
+          key_concepts: concepts.slice(0, 5),
+          step_by_step_playbook: steps.slice(0, 8),
+          best_practices: tips.slice(0, 5),
+          pitfalls_to_avoid: pitfalls.slice(0, 5),
+          tags: finalTags,
+          learned_at: new Date().toISOString().slice(0, 19)
+        };
+      }
+
+      async function callGeminiJSON(promptText) {
+        const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(state.model)}:generateContent?key=${encodeURIComponent(state.apiKey.trim())}`;
+        const res = await fetch(endpoint, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            contents: [{ parts: [{ text: promptText }] }],
+            generationConfig: { responseMimeType: 'application/json', temperature: 0.25 }
+          })
+        });
+        if (!res.ok) {
+          throw new Error(`Gemini API-fout (${res.status}). Controleer je sleutel in Instellingen.`);
+        }
+        const data = await res.json();
+        const text = data?.candidates?.[0]?.content?.parts?.[0]?.text;
+        if (!text) throw new Error('Leeg antwoord van Gemini.');
+        return JSON.parse(text);
+      }
+
+      async function handleLearnSubmit(e) {
+        e.preventDefault();
+        const url = document.getElementById('yt-url').value.trim();
+        const title = document.getElementById('yt-title').value.trim();
+        const tagsInput = document.getElementById('yt-tags').value.trim();
+        const transcript = document.getElementById('yt-transcript').value.trim();
+        const autoGo = document.getElementById('auto-run-check').checked;
+
+        if (!transcript) {
+          showToast('Plak eerst het transcript of je aantekeningen van de video.', true);
+          return;
+        }
+
+        const btn = document.getElementById('learn-submit-btn');
+        const originalHtml = btn.innerHTML;
+        btn.disabled = true;
+        btn.innerHTML = '<span>Analyseren...</span>';
+
+        try {
+          let skill;
+          if (state.apiKey && state.apiKey.trim()) {
+            const prompt = `Analyseer dit YouTube-transcript en geef ALLEEN geldig JSON terug in het Nederlands met exact deze velden:
+{
+  "title": "Korte titel",
+  "summary": "Samenvatting in 2-3 zinnen",
+  "key_concepts": ["concept 1"],
+  "step_by_step_playbook": ["stap 1", "stap 2"],
+  "best_practices": ["tip 1"],
+  "pitfalls_to_avoid": ["valkuil 1"],
+  "tags": ["tag1", "tag2"]
+}
+Titel-hint: ${title || 'geen'}
+Tags-hint: ${tagsInput || 'geen'}
+Transcript:
+"""${transcript.slice(0, 40000)}"""`;
+            const parsed = await callGeminiJSON(prompt);
+            const videoId = extractVideoId(url) || `gem-${Date.now()}`;
+            skill = {
+              video_id: videoId,
+              source_url: url || (extractVideoId(url) ? `https://www.youtube.com/watch?v=${videoId}` : ''),
+              learned_at: new Date().toISOString().slice(0, 19),
+              title: parsed.title || title || 'Geleerde video',
+              summary: parsed.summary || '',
+              key_concepts: Array.isArray(parsed.key_concepts) ? parsed.key_concepts : [],
+              step_by_step_playbook: Array.isArray(parsed.step_by_step_playbook) ? parsed.step_by_step_playbook : [],
+              best_practices: Array.isArray(parsed.best_practices) ? parsed.best_practices : [],
+              pitfalls_to_avoid: Array.isArray(parsed.pitfalls_to_avoid) ? parsed.pitfalls_to_avoid : [],
+              tags: Array.isArray(parsed.tags) ? parsed.tags : []
+            };
+          } else {
+            skill = localExtractSkill({ url, title, tagsInput, transcript });
+          }
+
+          const idx = state.skills.findIndex((s) => s.video_id === skill.video_id);
+          if (idx >= 0) state.skills[idx] = skill;
+          else state.skills.unshift(skill);
+          safeSave();
+          updateModeUI();
+          showToast(`Geleerd & opgeslagen: "${skill.title}"`);
+
+          document.getElementById('learn-form').reset();
+          document.getElementById('yt-preview').classList.add('hidden');
+          document.getElementById('char-count').textContent = '0 tekens';
+          switchTab(autoGo ? 'tasks' : 'memory');
+        } catch (err) {
+          console.error(err);
+          const fallback = localExtractSkill({ url, title, tagsInput, transcript });
+          state.skills.unshift(fallback);
+          safeSave();
+          updateModeUI();
+          showToast(`Gemini niet bereikbaar; lokaal opgeslagen als "${fallback.title}".`, true);
+          switchTab('memory');
+        } finally {
+          btn.disabled = false;
+          btn.innerHTML = originalHtml;
+          if (window.lucide) lucide.createIcons();
+        }
+      }
+
+      // ---------- Geheugen renderen ----------
+      function renderSkills() {
+        const query = (document.getElementById('memory-search').value || '').toLowerCase().trim();
+        const grid = document.getElementById('skills-grid');
+        const empty = document.getElementById('memory-empty');
+
+        const filtered = state.skills.filter((s) => {
+          if (!query) return true;
+          return JSON.stringify(s).toLowerCase().includes(query);
+        });
+
+        if (filtered.length === 0) {
+          grid.innerHTML = '';
+          empty.classList.remove('hidden');
+          return;
+        }
+        empty.classList.add('hidden');
+
+        grid.innerHTML = filtered.map((s) => {
+          const tagsHtml = (s.tags || []).slice(0, 4).map((t) =>
+            `<span class="rounded-md bg-slate-100 px-2 py-0.5 text-[11px] font-medium text-slate-600">#${escapeHtml(t)}</span>`
+          ).join('');
+          const stepCount = (s.step_by_step_playbook || []).length;
+          return `
+            <article class="flex flex-col justify-between rounded-2xl border border-slate-200 bg-white p-4 shadow-sm transition hover:border-slate-300">
+              <div>
+                <div class="flex items-start justify-between gap-2">
+                  <h3 class="text-sm font-bold text-slate-900 leading-snug">${escapeHtml(s.title)}</h3>
+                  <button type="button" data-delete-id="${escapeHtml(s.video_id)}" class="delete-skill-btn rounded-lg p-1 text-slate-400 hover:bg-rose-50 hover:text-rose-600" title="Verwijder">
+                    <i data-lucide="trash-2" class="h-4 w-4"></i>
+                  </button>
+                </div>
+                <p class="mt-1.5 text-xs text-slate-600 line-clamp-2">${escapeHtml(s.summary)}</p>
+                <div class="mt-3 flex flex-wrap gap-1">${tagsHtml}</div>
+              </div>
+              <div class="mt-4 flex items-center justify-between border-t border-slate-100 pt-3">
+                <span class="text-[11px] font-medium text-slate-500">${stepCount} stappen geleerd</span>
+                <button type="button" data-view-id="${escapeHtml(s.video_id)}" class="view-skill-btn inline-flex items-center gap-1 text-xs font-semibold text-slate-900 hover:text-rose-600">
+                  <span>Bekijken</span>
+                  <i data-lucide="chevron-right" class="h-3.5 w-3.5"></i>
+                </button>
+              </div>
+            </article>
+          `;
+        }).join('');
+
+        grid.querySelectorAll('.delete-skill-btn').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            const id = btn.dataset.deleteId;
+            state.skills = state.skills.filter((s) => s.video_id !== id);
+            safeSave();
+            updateModeUI();
+            renderSkills();
+            showToast('Video-kennis verwijderd.');
+          });
+        });
+
+        grid.querySelectorAll('.view-skill-btn').forEach((btn) => {
+          btn.addEventListener('click', () => openSkillModal(btn.dataset.viewId));
+        });
+
+        if (window.lucide) lucide.createIcons();
+      }
+
+      function openSkillModal(videoId) {
+        const s = state.skills.find((item) => item.video_id === videoId);
+        if (!s) return;
+
+        document.getElementById('modal-title').textContent = s.title;
+        const urlEl = document.getElementById('modal-url');
+        if (s.source_url) {
+          urlEl.href = s.source_url;
+          urlEl.classList.remove('hidden');
+        } else {
+          urlEl.classList.add('hidden');
+        }
+
+        const section = (label, items) => {
+          if (!items || items.length === 0) return '';
+          return `
+            <div>
+              <h4 class="mb-1.5 text-xs font-bold uppercase tracking-wide text-slate-500">${label}</h4>
+              <ul class="space-y-1.5 pl-4 list-disc text-sm text-slate-700">
+                ${items.map((x) => `<li>${escapeHtml(x)}</li>`).join('')}
+              </ul>
+            </div>
+          `;
+        };
+
+        document.getElementById('modal-body').innerHTML = `
+          <p class="rounded-xl bg-slate-50 p-3 text-sm text-slate-700">${escapeHtml(s.summary)}</p>
+          ${section('Stappenplan', s.step_by_step_playbook)}
+          ${section('Kernconcepten', s.key_concepts)}
+          ${section('Beste tips', s.best_practices)}
+          ${section('Valkuilen om te vermijden', s.pitfalls_to_avoid)}
+        `;
+
+        document.getElementById('modal-use-task-btn').onclick = () => {
+          closeSkillModal();
+          switchTab('tasks');
+          document.getElementById('task-input').value = `Pas de geleerde kennis uit "${s.title}" toe en maak een uitvoerbaar actieplan.`;
+          document.getElementById('task-input').focus();
+        };
+
+        const modal = document.getElementById('skill-modal');
+        modal.classList.remove('hidden');
+        modal.classList.add('flex');
+        if (window.lucide) lucide.createIcons();
+      }
+
+      function closeSkillModal() {
+        const modal = document.getElementById('skill-modal');
+        modal.classList.add('hidden');
+        modal.classList.remove('flex');
+      }
+
+      // ---------- Taak uitvoeren ----------
+      function rankSkillsForTask(task) {
+        const words = task.toLowerCase().replace(/[^a-zà-ÿ0-9\s]/gi, ' ').split(/\s+/).filter((w) => w.length >= 3);
+        const scored = state.skills.map((s) => {
+          const blob = JSON.stringify(s).toLowerCase();
+          let score = 0;
+          words.forEach((w) => {
+            if (blob.includes(w)) score += 1;
+          });
+          return { skill: s, score };
+        });
+        scored.sort((a, b) => b.score - a.score);
+        const matched = scored.filter((item) => item.score > 0).map((item) => item.skill);
+        return matched.length > 0 ? matched.slice(0, 3) : state.skills.slice(0, 2);
+      }
+
+      function buildLocalTaskResult(task, matchedSkills) {
+        const steps = [];
+        const tips = [];
+        const pitfalls = [];
+        matchedSkills.forEach((s) => {
+          (s.step_by_step_playbook || []).forEach((st) => steps.push(st));
+          (s.best_practices || []).forEach((tp) => tips.push(tp));
+          (s.pitfalls_to_avoid || []).forEach((pf) => pitfalls.push(pf));
+        });
+
+        const unique = (arr, limit) => Array.from(new Set(arr)).slice(0, limit);
+        const checklist = unique(steps, 7);
+        const selectedTips = unique(tips, 3);
+        const selectedPitfalls = unique(pitfalls, 3);
+
+        let summary = `Opdracht: "${task}"\n\n`;
+        if (matchedSkills.length === 0) {
+          summary += 'Je hebt nog geen YouTube-video\'s in het geheugen opgeslagen. Ga naar het tabblad Leren om eerst een video toe te voegen, dan kan ik je taken baseren op wat ik heb geleerd.';
+        } else {
+          summary += `Ik heb ${matchedSkills.length} relevante video${matchedSkills.length > 1 ? "'s" : ''} uit mijn geheugen gebruikt om deze opdracht om te zetten in een concreet actieplan.\n`;
+          if (selectedTips.length) {
+            summary += `\nBelangrijkste tips:\n` + selectedTips.map((t) => `• ${t}`).join('\n');
+          }
+          if (selectedPitfalls.length) {
+            summary += `\n\nLet op (valkuilen):\n` + selectedPitfalls.map((p) => `• ${p}`).join('\n');
+          }
+        }
+
+        return {
+          title: task.length > 60 ? task.slice(0, 57) + '...' : task,
+          summary,
+          checklist: checklist.length ? checklist : ['Voeg eerst een YouTube-video toe onder het tabblad Leren.'],
+          usedSkills: matchedSkills.map((s) => s.title)
+        };
+      }
+
+      function renderChecklist() {
+        const list = document.getElementById('result-checklist');
+        list.innerHTML = activeChecklist.map((item, idx) => `
+          <li class="flex items-start gap-2.5 rounded-xl border border-slate-200 bg-white px-3 py-2.5">
+            <input type="checkbox" id="chk-${idx}" data-idx="${idx}" ${item.done ? 'checked' : ''} class="mt-0.5 h-4 w-4 rounded border-slate-300 text-slate-900 focus:ring-slate-900" />
+            <label for="chk-${idx}" class="text-sm leading-snug cursor-pointer ${item.done ? 'line-through text-slate-400' : 'text-slate-800'}">${escapeHtml(item.text)}</label>
+          </li>
+        `).join('');
+
+        list.querySelectorAll('input[type="checkbox"]').forEach((box) => {
+          box.addEventListener('change', () => {
+            activeChecklist[Number(box.dataset.idx)].done = box.checked;
+            renderChecklist();
+          });
+        });
+
+        const done = activeChecklist.filter((i) => i.done).length;
+        document.getElementById('checklist-progress').textContent = `${done}/${activeChecklist.length} klaar`;
+      }
+
+      function renderHistory() {
+        const section = document.getElementById('history-section');
+        const list = document.getElementById('history-list');
+        if (state.task_history.length === 0) {
+          section.classList.add('hidden');
+          return;
+        }
+        section.classList.remove('hidden');
+        list.innerHTML = state.task_history.slice(0, 8).map((h) => `
+          <div class="rounded-xl border border-slate-100 bg-slate-50 px-3 py-2.5">
+            <div class="flex items-center justify-between gap-2">
+              <span class="text-xs font-semibold text-slate-900 truncate">${escapeHtml(h.task)}</span>
+              <span class="shrink-0 text-[11px] text-slate-400">${escapeHtml(h.completed_at.replace('T', ' ').slice(0, 16))}</span>
+            </div>
+            <p class="mt-1 text-xs text-slate-600 line-clamp-2">${escapeHtml(h.result_preview)}</p>
+          </div>
+        `).join('');
+      }
+
+      function appendAgentStep(text) {
+        const ol = document.getElementById('agent-steps-list');
+        const li = document.createElement('li');
+        li.className = 'flex items-center gap-2 fade-in';
+        li.innerHTML = `<span class="h-1.5 w-1.5 rounded-full bg-emerald-500 shrink-0"></span><span>${escapeHtml(text)}</span>`;
+        ol.appendChild(li);
+      }
+
+      async function handleTaskSubmit(e) {
+        e.preventDefault();
+        const task = document.getElementById('task-input').value.trim();
+        if (!task) {
+          showToast('Typ eerst een taak voor de agent.', true);
+          return;
+        }
+
+        const btn = document.getElementById('run-task-btn');
+        btn.disabled = true;
+        const stepsCard = document.getElementById('agent-steps-card');
+        const stepsList = document.getElementById('agent-steps-list');
+        stepsCard.classList.remove('hidden');
+        stepsList.innerHTML = '';
+        document.getElementById('agent-status-title').textContent = 'Agent voert taak zelfstandig uit...';
+        document.getElementById('agent-spinner').className = 'h-2 w-2 rounded-full bg-rose-600 dot-pulse';
+
+        try {
+          appendAgentStep(`Geheugen doorzoeken (${state.skills.length} video's)...`);
+          const matched = rankSkillsForTask(task);
+          await new Promise((r) => setTimeout(r, 280));
+          appendAgentStep(matched.length ? `Gevonden: ${matched.map((s) => s.title).join(', ')}` : 'Geen directe match gevonden.');
+
+          let output;
+          if (state.apiKey && state.apiKey.trim() && matched.length > 0) {
+            appendAgentStep(`Plan opstellen met ${state.model}...`);
+            const prompt = `Je bent een zelfstandige AI-agent. Voer deze taak uit in het Nederlands op basis van de geleerde YouTube-kennis hieronder.
+Geef ALLEEN geldig JSON terug:
+{
+  "title": "Korte titel",
+  "summary": "Uitgewerkte aanpak in 1-3 duidelijke alinea's",
+  "checklist": ["concrete actie 1", "concrete actie 2", "concrete actie 3"]
+}
+Taak: ${task}
+Geleerde YouTube-kennis:
+${JSON.stringify(matched, null, 2)}`;
+            const parsed = await callGeminiJSON(prompt);
+            output = {
+              title: parsed.title || task,
+              summary: parsed.summary || '',
+              checklist: Array.isArray(parsed.checklist) ? parsed.checklist : [],
+              usedSkills: matched.map((s) => s.title)
+            };
+          } else {
+            appendAgentStep('Actieplan en checklist samenstellen uit geleerde stappen...');
+            await new Promise((r) => setTimeout(r, 250));
+            output = buildLocalTaskResult(task, matched);
+          }
+
+          appendAgentStep('Klaar! Resultaat opgeslagen in taakgeschiedenis.');
+          document.getElementById('agent-status-title').textContent = 'Taak voltooid';
+          document.getElementById('agent-spinner').className = 'h-2 w-2 rounded-full bg-emerald-500';
+
+          document.getElementById('result-title').textContent = output.title;
+          document.getElementById('result-meta').textContent = `Uitgevoerd op ${new Date().toLocaleString('nl-NL')}`;
+          document.getElementById('result-sources').innerHTML = (output.usedSkills || []).map((t) =>
+            `<span class="inline-flex items-center gap-1 rounded-full bg-rose-50 px-2.5 py-0.5 text-[11px] font-medium text-rose-700"><i data-lucide="youtube" class="h-3 w-3"></i>${escapeHtml(t)}</span>`
+          ).join('');
+          document.getElementById('result-summary').textContent = output.summary;
+
+          activeChecklist = (output.checklist || []).map((text) => ({ text, done: false }));
+          renderChecklist();
+          document.getElementById('task-result-card').classList.remove('hidden');
+
+          lastResultMarkdown = `# ${output.title}\n\n${output.summary}\n\n## Actiechecklist\n` +
+            activeChecklist.map((c) => `- [${c.done ? 'x' : ' '}] ${c.text}`).join('\n');
+
+          state.task_history.unshift({
+            task,
+            result_preview: output.summary.slice(0, 220),
+            completed_at: new Date().toISOString().slice(0, 19)
+          });
+          state.task_history = state.task_history.slice(0, 20);
+          safeSave();
+          renderHistory();
+          if (window.lucide) lucide.createIcons();
+        } catch (err) {
+          console.error(err);
+          const matched = rankSkillsForTask(task);
+          const fallback = buildLocalTaskResult(task, matched);
+          document.getElementById('result-title').textContent = fallback.title;
+          document.getElementById('result-summary').textContent = fallback.summary;
+          activeChecklist = fallback.checklist.map((text) => ({ text, done: false }));
+          renderChecklist();
+          document.getElementById('task-result-card').classList.remove('hidden');
+          document.getElementById('agent-status-title').textContent = 'Voltooid (directe modus)';
+          document.getElementById('agent-spinner').className = 'h-2 w-2 rounded-full bg-amber-500';
+          showToast('Gemini niet bereikbaar; resultaat lokaal opgebouwd.', true);
+        } finally {
+          btn.disabled = false;
+        }
+      }
+
+      // ---------- Events ----------
+      document.querySelectorAll('.tab-btn').forEach((btn) => {
+        btn.addEventListener('click', () => switchTab(btn.dataset.tab));
+      });
+
+      document.querySelectorAll('.quick-task-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          document.getElementById('task-input').value = btn.dataset.quickTask;
+          document.getElementById('task-input').focus();
+        });
+      });
+
+      document.getElementById('task-form').addEventListener('submit', handleTaskSubmit);
+      document.getElementById('learn-form').addEventListener('submit', handleLearnSubmit);
+
+      document.getElementById('yt-url').addEventListener('input', (e) => {
+        const id = extractVideoId(e.target.value);
+        const preview = document.getElementById('yt-preview');
+        if (id) {
+          document.getElementById('yt-thumb').src = `https://img.youtube.com/vi/${id}/hqdefault.jpg`;
+          document.getElementById('yt-preview-id').textContent = `YouTube video herkend (ID: ${id})`;
+          document.getElementById('yt-preview-link').href = `https://www.youtube.com/watch?v=${id}`;
+          preview.classList.remove('hidden');
+        } else {
+          preview.classList.add('hidden');
+        }
+      });
+
+      document.getElementById('yt-transcript').addEventListener('input', (e) => {
+        document.getElementById('char-count').textContent = `${e.target.value.length} tekens`;
+      });
+
+      document.getElementById('load-demo-video-btn').addEventListener('click', () => {
+        document.getElementById('yt-url').value = 'https://www.youtube.com/watch?v=dQw4w9WgXcQ';
+        document.getElementById('yt-title').value = 'Python automatisering in 5 stappen';
+        document.getElementById('yt-tags').value = 'python, automatisering, agent, stappenplan';
+        document.getElementById('yt-transcript').value = DEMO_TRANSCRIPT;
+        document.getElementById('char-count').textContent = `${DEMO_TRANSCRIPT.length} tekens`;
+        showToast('Demo-video geladen! Klik op "Video leren & opslaan".');
+      });
+
+      document.getElementById('memory-search').addEventListener('input', renderSkills);
+
+      document.getElementById('export-memory-btn').addEventListener('click', () => {
+        const payload = JSON.stringify({
+          skills: state.skills,
+          notes: state.notes,
+          task_history: state.task_history
+        }, null, 2);
+        const blob = new Blob([payload], { type: 'application/json' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = 'agent_memory.json';
+        a.click();
+        URL.revokeObjectURL(url);
+        showToast('Geheugen geëxporteerd als agent_memory.json');
+      });
+
+      document.getElementById('import-memory-input').addEventListener('change', (e) => {
+        const file = e.target.files?.[0];
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = () => {
+          try {
+            const parsed = JSON.parse(String(reader.result));
+            if (Array.isArray(parsed.skills)) {
+              state.skills = parsed.skills;
+              if (Array.isArray(parsed.task_history)) state.task_history = parsed.task_history;
+              safeSave();
+              updateModeUI();
+              renderSkills();
+              renderHistory();
+              showToast('Geheugen succesvol geïmporteerd!');
+            } else {
+              showToast('Ongeldig JSON-bestand (skills ontbreekt).', true);
+            }
+          } catch {
+            showToast('Kon JSON-bestand niet lezen.', true);
+          }
+        };
+        reader.readAsText(file);
+        e.target.value = '';
+      });
+
+      document.getElementById('copy-result-btn').addEventListener('click', async () => {
+        try {
+          if (navigator.clipboard && navigator.clipboard.writeText) {
+            await navigator.clipboard.writeText(lastResultMarkdown);
+          } else {
+            const ta = document.createElement('textarea');
+            ta.value = lastResultMarkdown;
+            document.body.appendChild(ta);
+            ta.select();
+            document.execCommand('copy');
+            document.body.removeChild(ta);
+          }
+          showToast('Resultaat gekopieerd naar klembord.');
+        } catch {
+          showToast('Kopiëren mislukt.', true);
+        }
+      });
+
+      document.getElementById('download-result-btn').addEventListener('click', () => {
+        const blob = new Blob([lastResultMarkdown], { type: 'text/markdown' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = 'agent-resultaat.md';
+        a.click();
+        URL.revokeObjectURL(url);
+      });
+
+      document.getElementById('clear-history-btn').addEventListener('click', () => {
+        state.task_history = [];
+        safeSave();
+        renderHistory();
+        showToast('Taakgeschiedenis gewist.');
+      });
+
+      document.getElementById('settings-form').addEventListener('submit', (e) => {
+        e.preventDefault();
+        state.apiKey = document.getElementById('api-key-input').value.trim();
+        state.model = document.getElementById('model-select').value;
+        safeSave();
+        updateModeUI();
+        showToast(state.apiKey ? 'Gemini API-sleutel opgeslagen!' : 'Instellingen opgeslagen (directe modus).');
+      });
+
+      document.getElementById('clear-key-btn').addEventListener('click', () => {
+        state.apiKey = '';
+        document.getElementById('api-key-input').value = '';
+        safeSave();
+        updateModeUI();
+        showToast('API-sleutel gewist; terug naar directe modus.');
+      });
+
+      document.getElementById('reset-demo-btn').addEventListener('click', () => {
+        state.skills = [DEMO_SKILL];
+        state.notes = [];
+        state.task_history = [];
+        safeSave();
+        updateModeUI();
+        renderSkills();
+        renderHistory();
+        showToast('Voorbeelddata hersteld.');
+      });
+
+      document.getElementById('close-modal-btn').addEventListener('click', closeSkillModal);
+      document.getElementById('skill-modal').addEventListener('click', (e) => {
+        if (e.target.id === 'skill-modal') closeSkillModal();
+      });
+
+      // Init
+      safeLoad();
+      updateModeUI();
+      renderSkills();
+      renderHistory();
+      if (window.lucide) lucide.createIcons();
+    })();
+  </script>
+</body>
+</html>
